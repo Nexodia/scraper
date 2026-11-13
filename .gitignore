@@ -17,3 +17,9 @@ __pycache__/
 # Logs
 logs/
 *.log
+
+# Real quote workbooks (client names, invoices) and the local database — private
+price-spike/data/realSheets/
+data/*.db
+# Root data/ is local state only: the database and reference_listings.json (built from those workbooks)
+/data/
