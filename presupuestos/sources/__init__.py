@@ -6,17 +6,19 @@ How a new supplier gets in, cheapest first:
   2. unknown platform but the product pages carry structured data  -> platform "generic":
      add by URL and refresh, no search;
   3. nothing machine-readable (or no web shop at all)              -> manual price, typed by the user;
-  4. the supplier matters enough                                   -> write a module like rhona.py.
+  4. the supplier matters enough                                   -> write a module like rhona.py
+     (or sonepar.py, whose prices sit behind a login a person does once).
 """
 import json
 import os
 from urllib.parse import urlparse
 
 from .. import http as _http
-from . import generic, magento, rhona, shopify, vtex
+from . import generic, magento, rhona, shopify, sonepar, vtex
 
 IVA = 0.19
-PLATFORMS = {"vtex": vtex, "magento": magento, "shopify": shopify, "rhona": rhona, "generic": generic}
+PLATFORMS = {"vtex": vtex, "magento": magento, "shopify": shopify, "rhona": rhona, "sonepar": sonepar,
+             "generic": generic}
 _PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "sites.json")
 
 
@@ -69,6 +71,9 @@ def detail(http, listing):
 def by_url(http, url):
     """A listing from a product URL on any site; an unknown site is registered as a generic source."""
     site = next((k for k, c in SITES.items() if _host(c["base"]) == _host(url)), None)
+    own = site and getattr(PLATFORMS[SITES[site]["platform"]], "by_url", None)
+    if own and own is not generic.by_url:        # the page has no readable price; the adapter knows the way
+        return _tag(site, own(http, SITES[site]["base"], url))
     found = generic.by_url(http, url)
     if site and has_search(site) and found:
         # Known platform: resolve through its adapter so the code is the supplier's real one.

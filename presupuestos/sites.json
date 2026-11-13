@@ -3,6 +3,7 @@
   "rhona":        {"name": "Rhona",    "platform": "rhona",   "base": "https://rhona.cl",          "includes_iva": true},
   "vitelenergia": {"name": "Vitel",    "platform": "magento", "base": "https://vitelenergia.com",  "includes_iva": true},
   "tecnored":     {"name": "Tecnored", "platform": "shopify", "base": "https://tiendatecnored.cl", "includes_iva": true, "delay": 5},
+  "sonepar":      {"name": "Sonepar",  "platform": "sonepar", "base": "https://shop.sonepar.cl",    "includes_iva": false},
   "estec":        {"name": "Estec",    "platform": "magento", "base": "https://www.estec.cl",      "includes_iva": true},
   "pernoval":     {"name": "Pernoval", "platform": "generic", "base": "https://pernoval.cl",       "includes_iva": true},
   "desimat":      {"name": "Desimat",  "platform": "generic", "base": "https://desimat.cl",        "includes_iva": true}

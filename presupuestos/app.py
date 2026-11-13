@@ -1,5 +1,6 @@
 """Local web UI.   streamlit run presupuestos/app.py"""
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # so `presupuestos` imports
@@ -37,18 +38,23 @@ def rows_of(frame):
     return [{k: (None if pd.isna(v) else v) for k, v in r.items()} for r in frame.to_dict("records")]
 
 
+def pesos(value):
+    """Whole pesos for display; the stored price keeps its decimals."""
+    return None if value is None else round(value)
+
+
 def table(rows):
     """Listings as the table shown everywhere: site price turned into c/IVA and neto."""
     return pd.DataFrame([{
         "Proveedor": site_name(r["site"]), "Código": r["code"], "Descripción": r["name"], "Marca": r["brand"],
         "Ref. fabricante": r["mpn"], "Unidad": r["unit"],
-        "Precio c/IVA": sources.gross(r["site"], r["price"]), "Neto": sources.net(r["site"], r["price"]),
+        "Precio c/IVA": pesos(sources.gross(r["site"], r["price"])), "Neto": pesos(sources.net(r["site"], r["price"])),
         "Stock": "sí" if r["available"] else "no", "Link": r["url"],
     } for r in rows])
 
 
-MONEY = {"Precio c/IVA": st.column_config.NumberColumn(format="$ %d"),
-         "Neto": st.column_config.NumberColumn(format="$ %d"),
+MONEY = {"Precio c/IVA": st.column_config.NumberColumn(format="localized"),
+         "Neto": st.column_config.NumberColumn(format="localized"),
          "Link": st.column_config.LinkColumn(display_text="abrir")}
 
 st.title("Presupuestos")
@@ -78,8 +84,9 @@ with tab_list:
 
         df = table(rows)
         df.insert(0, "Producto", [r["product"] or "" for r in rows])
-        cheapest = (df["Producto"] != "") & (df["Precio c/IVA"] == df.groupby("Producto")["Precio c/IVA"].transform("min"))
-        df.insert(1, "Más barato", cheapest.map({True: "✔", False: ""}))
+        stocked = df[(df["Producto"] != "") & (df["Stock"] == "sí")]         # out of stock never wins
+        cheapest = stocked["Precio c/IVA"] == stocked.groupby("Producto")["Precio c/IVA"].transform("min")
+        df.insert(1, "Más barato", cheapest.reindex(df.index, fill_value=False).map({True: "✔", False: ""}))
         df["Actualizado"] = [("manual · " if r["manual"] else "") + (r["checked_at"] or "")[:16].replace("T", " ")
                              for r in rows]
         picked = st.dataframe(df, column_config=MONEY, hide_index=True, width="stretch",
@@ -99,7 +106,8 @@ with tab_list:
                 db.delete(con, row["site"], row["code"])
                 st.rerun()
         else:
-            st.caption("Selecciona una fila para ver el historial de precios.")
+            st.caption("Selecciona una fila para ver el historial de precios. "
+                       "✔ marca el proveedor más barato con stock de cada producto.")
 
 # ------------------------------------------------------------------ Agregar
 with tab_add:
@@ -261,7 +269,7 @@ with tab_quote:
                 pd.DataFrame(q["partidas"], columns=["key", "title", "labor"]).rename(
                     columns={"key": "Partida", "title": "Título", "labor": "Mano de obra"}),
                 hide_index=True, num_rows="dynamic", width="stretch", key="part_" + version,
-                column_config={"Mano de obra": st.column_config.NumberColumn(format="$ %d")})
+                column_config={"Mano de obra": st.column_config.NumberColumn(format="localized")})
             st.markdown("**Materiales**")
             cols = {"partida": "Partida", "description": "Descripción", "brand": "Marca", "ref": "Línea",
                     "qty": "Cantidad", "unit": "Unidad", "supplier": "Proveedor", "code": "Código",
@@ -272,7 +280,7 @@ with tab_quote:
                      "Línea": str, "Unidad": str, "Proveedor": str, "Código": str}).replace({"None": None, "nan": None}),
                 hide_index=True, num_rows="dynamic", width="stretch", key="lines_" + version,
                 column_config={"Partida": st.column_config.SelectboxColumn(options=keys, required=True),
-                               "$Unit c/IVA": st.column_config.NumberColumn(format="$ %d")})
+                               "$Unit c/IVA": st.column_config.NumberColumn(format="localized")})
             st.caption("Agrega filas al final de la tabla. El precio es el del proveedor **con IVA**; "
                        "el presupuesto calcula el neto y aplica el descuento.")
             if st.form_submit_button("Guardar presupuesto", type="primary"):
@@ -293,7 +301,7 @@ with tab_quote:
         with st.form("quote_add", clear_on_submit=True):
             st.markdown("**Agregar desde Productos**")
             a, b, c = st.columns([4, 1, 1])
-            chosen = a.multiselect("Productos guardados", list(groups))
+            chosen = a.multiselect("Productos guardados", list(groups), placeholder="Elige uno o más")
             where = b.selectbox("Partida", keys)
             qty = c.number_input("Cantidad", 0.0, None, 1.0)
             st.caption("Si un producto está en varios proveedores, se usa el más barato después del descuento.")
@@ -323,10 +331,10 @@ with tab_quote:
             st.success(st.session_state.pop("quote_note"))
 
         c = quote.compute(q)
-        st.dataframe(pd.DataFrame([{"Partida": p["key"], "Título": p["title"], "Materiales": p["materials"],
-                                    "Mano de obra": p["labor"], "Subtotal": p["subtotal"]} for p in c["partidas"]]),
+        st.dataframe(pd.DataFrame([{"Partida": p["key"], "Título": p["title"], "Materiales": pesos(p["materials"]),
+                                    "Mano de obra": pesos(p["labor"]), "Subtotal": pesos(p["subtotal"])} for p in c["partidas"]]),
                      hide_index=True, width="stretch",
-                     column_config={k: st.column_config.NumberColumn(format="$ %d")
+                     column_config={k: st.column_config.NumberColumn(format="localized")
                                     for k in ("Materiales", "Mano de obra", "Subtotal")})
         for box, (label, value) in zip(st.columns(5), [("Subtotal", c["subtotal"]), ("Gastos generales", c["general"]),
                                                        ("Neto", c["net"]), ("IVA", c["iva"]), ("Total", c["total"])]):
@@ -356,6 +364,18 @@ with tab_sources:
             sources.SITES[r["Clave"]].update(name=r["Nombre"], includes_iva=bool(r["Precio incluye IVA"]))
         sources.save_sites()
         st.success("Fuentes guardadas.")
+
+    st.subheader("Sonepar")
+    st.caption("Sonepar muestra precios solo con sesión iniciada. "
+               + ("Hay una sesión guardada; si deja de funcionar, conéctalo de nuevo."
+                  if sources.sonepar.connected() else "Todavía no está conectado."))
+    if st.button("Conectar Sonepar"):
+        with st.spinner("Se abrió una ventana de Sonepar: entra como invitado y resuelve el reCAPTCHA. "
+                        "La ventana se cierra sola al terminar."):
+            done = subprocess.run([sys.executable, "-m", "presupuestos.sources.sonepar"],
+                                  cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).returncode == 0
+        sources.sonepar._token = None                # the next request starts from the new session
+        (st.success if done else st.warning)("Sonepar conectado." if done else "No se completó el ingreso.")
 
     st.subheader("Agregar una fuente")
     with st.form("new_source"):

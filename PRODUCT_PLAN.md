@@ -143,7 +143,7 @@ once ≥ 95 %. Shopify is very common in Chile, so the tecnored migration gives 
 | vitelenergia | `POST /graphql` `products(search:)`        | meta `product:price:amount`        | `/catalogsearch/` is disallowed → use GraphQL                                |
 | tecnored     | Shopify `/search/suggest.json`               | `/products/<handle>.js`            | Allows all; **returned 429 after 3 light requests** → strict rate (≥ 3 s) |
 | rhona        | `POST /buscar/` (`tx_buscar`)              | CSS `div.precio`                   | Allows all                                                                       |
-| sonepar      | API search endpoint —**TBD** (inspect SPA) | `products/client/details` (auth)   | `/products` allowed; prices need the authenticated API                         |
+| sonepar      | API `products/client/search/sonepar?client=&limit=&skip=&text=` (session) | `products/pricing` (batch) and `products/client/details` (session; also gives the manufacturer's PART NUMBER) | shop pages: `/products` allowed, `/login`, `/search` and `/products?*&*` disallowed; the API host has no robots.txt. The tool never loads shop search pages: it calls the API, with the user's own session, once per search the user types |
 
 ---
 
@@ -249,9 +249,9 @@ second sheet **"Fuentes"** lists the URL + timestamp + method of every price (tr
 | S1 ✅ | Streamlit (`iniciar.bat`): add by code / link / by hand, product list, refresh, price history, basic search, **Fuentes** tab (IVA toggle, add a source) | **done 2026-11-12**: headless run of load, search and refresh passes; forms not yet clicked through by a person |
 | S2 ✅ | matcher by manufacturer reference (`presupuestos/match.py`), **Comparar** tab, product label grouping listings, CLI `match` / `match-check` | **done 2026-11-12**: on the 27 references the sheets buy from both Dartel and Rhona, Dartel 24/27 and Rhona 21/27 verified; no wrong match (see §5.1) |
 | S3 ✅ | **Presupuesto** tab (partidas, materials, supplier discounts, tolerance, labor, general expenses), add from saved products picking the cheapest supplier after discount, Excel export (summary, one sheet per partida, purchase list) | **done 2026-11-12**: arithmetic reproduces two lines of a real 2026 sheet to the cent (`python -m presupuestos.quote`); headless run of create / add / save passes; not yet used by a person on a real quote |
-| S4    | "Conectar Sonepar" button,`instalar.bat` / `iniciar.bat`                                       | fresh Windows PC → running with two double-clicks                  |
+| S4 ✅ | Sonepar adapter (`sources/sonepar.py`: manual login, rotating token, search, prices, part number), "Conectar Sonepar" button, `instalar.bat` / `iniciar.bat` | **done 2026-11-12**: the user logged in by hand; search, add by code, add by link and matching return live prices (`AM5113` → `TI27100`, $4.067 + IVA); `instalar.bat` built a working `.venv` on this PC. Not tested: a PC without Python, and the button itself (the same login was run from the command line) |
 | S5    | "Verificar sitios" + robots check                                                                  | a broken site shows red, not a wrong price                          |
-| Later | **full-catalog branch** (`discover()` per platform, sitemaps, scheduler, circuit breaker); T4 judge evaluated on the confirmed-match set; scheduled refresh (Windows Task Scheduler); `.exe` | when a use case needs it |
+| Later | **full-catalog branch** (`discover()` per platform, sitemaps, scheduler, circuit breaker); T4 judge evaluated on the confirmed-match set; scheduled refresh (Windows Task Scheduler); `.exe`; **Excel with formulas** (today the export holds values, so editing a quantity in Excel does not recalculate), cover letter page, itemised general expenses | when a use case needs it |
 
 ---
 
@@ -288,6 +288,5 @@ second sheet **"Fuentes"** lists the URL + timestamp + method of every price (tr
 3. ~~Net or with IVA per site~~ → answered (§0.2). Still unknown for Estec and Pernoval (default: with IVA).
 4. **Vitel:** live prices are a constant ~23,5 % above the October 2026 sheet for 4 of 5 codes. Was the
    sheet using an account/quoted price, or did Vitel raise its list?
-5. Sonepar search (`/products?text=…`) answers "no authentication given" without a session, so both
-   search and price need the guest login → built together in S4.
+5. Sonepar: how long a session lasts is unknown (the spike's one, unused for 11 days, had expired). The tool renews it on every use and asks to reconnect when that fails.
 6. ~~Do desimat, estec and pernoval need adapters?~~ → handled by the source ladder (§0.2).

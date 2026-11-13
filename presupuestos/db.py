@@ -4,7 +4,8 @@ import os
 import sqlite3
 from datetime import datetime
 
-PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "presupuestos.db")
+PATH = os.environ.get("PRESUPUESTOS_DB") or os.path.join(   # the variable lets a test use a scratch file
+    os.path.dirname(os.path.dirname(__file__)), "data", "presupuestos.db")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS listings (
