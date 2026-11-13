@@ -1,4 +1,5 @@
-"""SQLite storage: the current state of each listing plus every price ever seen."""
+"""SQLite storage: the current state of each listing, every price ever seen, and the quotes."""
+import json
 import os
 import sqlite3
 from datetime import datetime
@@ -19,10 +20,12 @@ CREATE TABLE IF NOT EXISTS price_snapshots (
 );
 """
 # ponytail: a product is just a label shared by listings; a products table when it needs its own fields.
-# quotes tables arrive with PRODUCT_PLAN.md S3
+# ponytail: a quote is one JSON document (see quote.py); real tables when quotes need querying across each other.
+SCHEMA += "CREATE TABLE IF NOT EXISTS quotes (name TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT);"
 
 
-def connect(path=PATH):
+def connect(path=None):
+    path = path or PATH                 # read at call time, so a test can point PATH at a scratch file
     os.makedirs(os.path.dirname(path), exist_ok=True)
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
@@ -64,4 +67,26 @@ def history(con, site, code):
 def delete(con, site, code):
     con.execute("DELETE FROM listings WHERE site=? AND code=?", (site, code))
     con.execute("DELETE FROM price_snapshots WHERE site=? AND code=?", (site, code))
+    con.commit()
+
+
+def quote_names(con):
+    return [r["name"] for r in con.execute("SELECT name FROM quotes ORDER BY updated_at DESC")]
+
+
+def load_quote(con, name):
+    """(quote dict, when it was last saved)"""
+    row = con.execute("SELECT data, updated_at FROM quotes WHERE name=?", (name,)).fetchone()
+    return json.loads(row["data"]), row["updated_at"]
+
+
+def save_quote(con, name, q):
+    con.execute("INSERT INTO quotes VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET data=excluded.data, "
+                "updated_at=excluded.updated_at",
+                (name, json.dumps(q, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
+    con.commit()
+
+
+def delete_quote(con, name):
+    con.execute("DELETE FROM quotes WHERE name=?", (name,))
     con.commit()

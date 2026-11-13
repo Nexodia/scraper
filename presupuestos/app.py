@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 import pandas as pd
 import streamlit as st
 
-from presupuestos import core, db, match, sources
+from presupuestos import core, db, match, quote, sources
 from presupuestos.http import Http
 
 st.set_page_config(page_title="Presupuestos", page_icon="🧾", layout="wide")
@@ -26,6 +26,17 @@ def site_name(key):
     return sources.SITES.get(key, {}).get("name", key)
 
 
+def site_key(name):
+    """'Rhona' -> 'rhona'; a supplier the tool does not know keeps its name as key."""
+    name = str(name or "").strip().lower()
+    return next((k for k, c in sources.SITES.items() if c["name"].lower() == name), name)
+
+
+def rows_of(frame):
+    """Edited table -> list of dicts, empty cells as None."""
+    return [{k: (None if pd.isna(v) else v) for k, v in r.items()} for r in frame.to_dict("records")]
+
+
 def table(rows):
     """Listings as the table shown everywhere: site price turned into c/IVA and neto."""
     return pd.DataFrame([{
@@ -41,8 +52,8 @@ MONEY = {"Precio c/IVA": st.column_config.NumberColumn(format="$ %d"),
          "Link": st.column_config.LinkColumn(display_text="abrir")}
 
 st.title("Presupuestos")
-tab_list, tab_add, tab_search, tab_match, tab_sources = st.tabs(
-    ["Productos", "Agregar", "Buscar", "Comparar", "Fuentes"])
+tab_list, tab_add, tab_search, tab_match, tab_quote, tab_sources = st.tabs(
+    ["Productos", "Agregar", "Buscar", "Comparar", "Presupuesto", "Fuentes"])
 
 # ------------------------------------------------------------------ Productos
 with tab_list:
@@ -136,8 +147,7 @@ with tab_add:
         st.caption("Para proveedores sin precios en la web. No se actualiza solo.")
         if st.form_submit_button("Guardar"):
             if m_site and m_code and m_name and m_price > 0:
-                key = next((k for k, c in sources.SITES.items() if c["name"].lower() == m_site.strip().lower()),
-                           m_site.strip().lower())
+                key = site_key(m_site)
                 price = m_price if sources.SITES.get(key, {}).get("includes_iva", True) else m_price / (1 + sources.IVA)
                 db.save(con, {"site": key, "code": m_code.strip(), "name": m_name.strip(), "price": price,
                               "unit": m_unit.strip() or None}, manual=True)
@@ -216,6 +226,122 @@ with tab_match:
                            "Están en la pestaña Productos.")
     elif go_match:
         st.info("Sin resultados en ningún proveedor.")
+
+# ------------------------------------------------------------------ Presupuesto
+with tab_quote:
+    pick, create = st.columns([2, 1])
+    with create.form("new_quote", clear_on_submit=True):
+        new_name = st.text_input("Nuevo presupuesto", placeholder="P795")
+        if st.form_submit_button("Crear") and new_name.strip():
+            if new_name.strip() in db.quote_names(con):
+                st.warning("Ya existe un presupuesto con ese nombre.")
+            else:
+                db.save_quote(con, new_name.strip(), quote.new())
+                st.session_state["quote_name"] = new_name.strip()
+    q_name = pick.selectbox("Presupuesto", db.quote_names(con), key="quote_name", index=None,
+                            placeholder="Elige un presupuesto o crea uno nuevo")
+    if q_name:
+        q, saved_at = db.load_quote(con, q_name)
+        version = f"{q_name}_{saved_at}"          # fresh editors after every save, so stale edits never reapply
+        keys = [p["key"] for p in q["partidas"]]
+
+        with st.form("quote_form"):
+            a, b = st.columns(2)
+            tolerance = a.number_input("Tolerancia sobre materiales (%)", 0.0, 100.0, q["tolerance"] * 100, step=1.0)
+            general = b.number_input("Gastos generales ($ neto)", 0, None, int(q["general"]), step=1000)
+            a, b = st.columns([1, 2])
+            a.markdown("**Descuento por proveedor (%)**")
+            names = list(dict.fromkeys([c["name"] for c in sources.SITES.values()] + list(q["discounts"])))
+            ed_disc = a.data_editor(
+                pd.DataFrame({"Proveedor": names, "Descuento %": [quote.discount(q, n) * 100 for n in names]}),
+                hide_index=True, num_rows="dynamic", key="disc_" + version)
+            a.caption("Negativo = recargo (ej. −7).")
+            b.markdown("**Partidas**")
+            ed_part = b.data_editor(
+                pd.DataFrame(q["partidas"], columns=["key", "title", "labor"]).rename(
+                    columns={"key": "Partida", "title": "Título", "labor": "Mano de obra"}),
+                hide_index=True, num_rows="dynamic", width="stretch", key="part_" + version,
+                column_config={"Mano de obra": st.column_config.NumberColumn(format="$ %d")})
+            st.markdown("**Materiales**")
+            cols = {"partida": "Partida", "description": "Descripción", "brand": "Marca", "ref": "Línea",
+                    "qty": "Cantidad", "unit": "Unidad", "supplier": "Proveedor", "code": "Código",
+                    "gross": "$Unit c/IVA"}
+            ed_lines = st.data_editor(
+                pd.DataFrame(q["lines"], columns=list(cols)).rename(columns=cols).astype(
+                    {"Cantidad": float, "$Unit c/IVA": float, "Partida": str, "Descripción": str, "Marca": str,
+                     "Línea": str, "Unidad": str, "Proveedor": str, "Código": str}).replace({"None": None, "nan": None}),
+                hide_index=True, num_rows="dynamic", width="stretch", key="lines_" + version,
+                column_config={"Partida": st.column_config.SelectboxColumn(options=keys, required=True),
+                               "$Unit c/IVA": st.column_config.NumberColumn(format="$ %d")})
+            st.caption("Agrega filas al final de la tabla. El precio es el del proveedor **con IVA**; "
+                       "el presupuesto calcula el neto y aplica el descuento.")
+            if st.form_submit_button("Guardar presupuesto", type="primary"):
+                q["tolerance"], q["general"] = tolerance / 100, general
+                q["discounts"] = {r["Proveedor"]: r["Descuento %"] / 100 for r in rows_of(ed_disc)
+                                  if r["Proveedor"] and r["Descuento %"]}
+                q["partidas"] = [{"key": str(r["Partida"]).strip(), "title": r["Título"] or "",
+                                  "labor": r["Mano de obra"] or 0} for r in rows_of(ed_part) if r["Partida"]]
+                back = {v: k for k, v in cols.items()}
+                q["lines"] = [{back[k]: v for k, v in r.items()} for r in rows_of(ed_lines) if r["Descripción"]]
+                db.save_quote(con, q_name, q)
+                st.rerun()
+
+        saved = db.all_listings(con)
+        groups = {}
+        for r in saved:
+            groups.setdefault(r["product"] or f'{site_name(r["site"])} {r["code"]} · {r["name"]}', []).append(r)
+        with st.form("quote_add", clear_on_submit=True):
+            st.markdown("**Agregar desde Productos**")
+            a, b, c = st.columns([4, 1, 1])
+            chosen = a.multiselect("Productos guardados", list(groups))
+            where = b.selectbox("Partida", keys)
+            qty = c.number_input("Cantidad", 0.0, None, 1.0)
+            st.caption("Si un producto está en varios proveedores, se usa el más barato después del descuento.")
+            if st.form_submit_button("Agregar al presupuesto") and chosen and where:
+                for label in chosen:
+                    pool = [r for r in groups[label] if r["available"]] or groups[label]
+                    r = min(pool, key=lambda r: quote.unit_net(sources.gross(r["site"], r["price"]),
+                                                               quote.discount(q, site_name(r["site"]))))
+                    q["lines"].append({"partida": where, "description": r["name"], "brand": r["brand"],
+                                       "ref": r["mpn"], "qty": qty, "unit": r["unit"],
+                                       "supplier": site_name(r["site"]), "code": r["code"],
+                                       "gross": sources.gross(r["site"], r["price"])})
+                db.save_quote(con, q_name, q)
+                st.rerun()
+
+        if st.button("Poner los precios actuales de Productos"):
+            now = {(r["site"], r["code"]): sources.gross(r["site"], r["price"]) for r in saved}
+            changed = 0
+            for l in q["lines"]:
+                price = now.get((site_key(l.get("supplier")), l.get("code")))
+                if price and price != l.get("gross"):
+                    l["gross"], changed = price, changed + 1
+            db.save_quote(con, q_name, q)
+            st.session_state["quote_note"] = f"{changed} precios cambiaron."
+            st.rerun()
+        if "quote_note" in st.session_state:
+            st.success(st.session_state.pop("quote_note"))
+
+        c = quote.compute(q)
+        st.dataframe(pd.DataFrame([{"Partida": p["key"], "Título": p["title"], "Materiales": p["materials"],
+                                    "Mano de obra": p["labor"], "Subtotal": p["subtotal"]} for p in c["partidas"]]),
+                     hide_index=True, width="stretch",
+                     column_config={k: st.column_config.NumberColumn(format="$ %d")
+                                    for k in ("Materiales", "Mano de obra", "Subtotal")})
+        for box, (label, value) in zip(st.columns(5), [("Subtotal", c["subtotal"]), ("Gastos generales", c["general"]),
+                                                       ("Neto", c["net"]), ("IVA", c["iva"]), ("Total", c["total"])]):
+            box.metric(label, f"$ {value:,.0f}".replace(",", "."))
+        orphans = [l["description"] for l in q["lines"] if l.get("partida") not in keys]
+        if orphans:
+            st.warning("Materiales sin partida (no se suman): " + ", ".join(orphans))
+        st.download_button("Descargar Excel", quote.to_xlsx(q_name, q), file_name=f"{q_name}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        with st.expander("Eliminar este presupuesto"):
+            st.caption("No se puede deshacer. Descarga el Excel antes si quieres conservarlo.")
+            if st.button(f"Eliminar {q_name}"):
+                db.delete_quote(con, q_name)
+                del st.session_state["quote_name"]
+                st.rerun()
 
 # ------------------------------------------------------------------ Fuentes
 with tab_sources:
