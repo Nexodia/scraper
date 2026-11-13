@@ -1,0 +1,14 @@
+{
+  "spike": "SP2",
+  "method": "catalog identity sample + brand+code join",
+  "samples": {
+    "sonepar": 300,
+    "dartel": 411
+  },
+  "overlaps": [],
+  "findings": [
+    "dartel exposes ean+mpn+brand via VTEX search; sonepar exposes code+brand via details API (no EAN).",
+    "Magento (vitelenergia/tecnored) exposes only site sku; brand/ean not reliably available -> name-based matching needed.",
+    "rhona exposes no structured identity -> name/embedding matching needed."
+  ]
+}
