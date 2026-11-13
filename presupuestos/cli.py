@@ -9,6 +9,10 @@
     python -m presupuestos.cli check 5                   compare N codes per site with the real sheets
     python -m presupuestos.cli match AM5113              the same manufacturer reference at every supplier
     python -m presupuestos.cli match-check               does the matcher find the pairs the real sheets use?
+    python -m presupuestos.cli verify                    one real lookup per supplier: which ones work today
+
+--json before the command (search, match, list, add, add-url, verify) prints one JSON document
+instead of text, for scripts and LLM agents:   python -m presupuestos.cli --json match AM5113
 """
 import argparse
 import json
@@ -29,14 +33,42 @@ def _line(l):
     return f'{l["site"]:13}{str(l["code"]):12}{price:>11} {(l["unit"] or ""):8}{(l["name"] or "")[:70]}{stock}'
 
 
+def _record(l):
+    """A listing as agents get it: prices already with and without IVA, whatever the site shows."""
+    l = dict(l)
+    whole = lambda v: None if v is None else round(v)
+    out = {"supplier": SITES.get(l["site"], {}).get("name", l["site"]), "site": l["site"], "code": l["code"],
+           "name": l["name"], "brand": l.get("brand"), "manufacturer_ref": l.get("mpn"), "unit": l.get("unit"),
+           "price_with_iva": whole(sources.gross(l["site"], l["price"])),
+           "price_net": whole(sources.net(l["site"], l["price"])),
+           "in_stock": bool(l["available"]), "url": l.get("url")}
+    if "match" in l:
+        out["match"] = l["match"] or "unverified"
+    if l.get("product"):
+        out["product"] = l["product"]
+    return out
+
+
+def _emit(args, listings, errors=(), line=_line):
+    if args.json:
+        print(json.dumps({"results": [_record(l) for l in listings],
+                          "errors": [{"site": s, "error": e} for s, e in errors]}, ensure_ascii=False, indent=1))
+        return
+    for l in listings:
+        print(line(l))
+    for site, error in errors:
+        print(f"{site:13}ERROR {error}")
+
+
 def cmd_add(args, http, con):
     listing = core.add_code(http, con, args.site, args.code)
-    print(_line(listing) if listing else f"{args.site}: no product with code {args.code}")
+    _emit(args, [listing] if listing else [], [] if listing else [(args.site, f"no product with code {args.code}")])
 
 
 def cmd_add_url(args, http, con):
     listing = core.add_url(http, con, args.url)
-    print(_line(listing) if listing else "no price found on that page (no structured data): add it by hand")
+    _emit(args, [listing] if listing else [],
+          [] if listing else [("url", "no price found on that page (no structured data): add it by hand")])
 
 
 def cmd_detect(args, http, con):
@@ -44,12 +76,13 @@ def cmd_detect(args, http, con):
 
 
 def cmd_search(args, http, con):
+    found, errors = [], []
     for site in ([args.site] if args.site else filter(has_search, SITES)):
         try:
-            for l in search(http, site, args.query):
-                print(_line(l))
+            found += search(http, site, args.query)
         except Exception as e:          # one broken site must not hide the others
-            print(f"{site:13}ERROR {e}")
+            errors.append((site, f"{type(e).__name__}: {e}"))
+    _emit(args, found, errors)
 
 
 def cmd_refresh(args, http, con):
@@ -62,8 +95,7 @@ def cmd_refresh(args, http, con):
 
 
 def cmd_list(args, http, con):
-    for row in db.all_listings(con):
-        print(_line(row), "", row["checked_at"])
+    _emit(args, db.all_listings(con), line=lambda row: f'{_line(row)}  {row["checked_at"]}')
 
 
 def cmd_check(args, http, con):
@@ -98,15 +130,25 @@ def cmd_check(args, http, con):
 
 
 def cmd_match(args, http, con):
-    found = []
+    found, errors = [], []
     for site in filter(has_search, SITES):
         try:
             found += match.candidates(http, site, args.ref)
         except Exception as e:
-            print(f"{site:13}ERROR {type(e).__name__}: {e}")
-    for l in match.link_eans(found):
-        if l["match"] or args.all:
-            print(f'{match.LABEL[l["match"]]:24}{_line(l)}')
+            errors.append((site, f"{type(e).__name__}: {e}"))
+    found = [l for l in match.link_eans(found) if l["match"] or args.all]
+    found.sort(key=lambda l: sources.gross(l["site"], l["price"]))                # cheapest with IVA first
+    _emit(args, found, errors, line=lambda l: f'{match.LABEL[l["match"]]:24}{_line(l)}')
+
+
+def cmd_verify(args, http, con):
+    results = list(core.check_sites(http, con))
+    if args.json:
+        print(json.dumps([{"site": s, "status": status, "detail": detail} for s, status, detail in results],
+                         ensure_ascii=False, indent=1))
+        return
+    for site, status, detail in results:
+        print(f"{site:13}{status:8}{detail}")
 
 
 def cmd_match_check(args, http, con):
@@ -143,6 +185,7 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # Windows consoles
     ap = argparse.ArgumentParser(prog="presupuestos")
+    ap.add_argument("--json", action="store_true", help="print one JSON document instead of text")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("add"); p.add_argument("site", choices=SITES); p.add_argument("code")
     p = sub.add_parser("add-url"); p.add_argument("url")
@@ -153,6 +196,7 @@ def main():
     p = sub.add_parser("check"); p.add_argument("n", type=int, nargs="?", default=5)
     p = sub.add_parser("match"); p.add_argument("ref"); p.add_argument("--all", action="store_true")
     sub.add_parser("match-check")
+    sub.add_parser("verify")
     args = ap.parse_args()
     globals()[f"cmd_{args.cmd.replace('-', '_')}"](args, Http(), db.connect())
 

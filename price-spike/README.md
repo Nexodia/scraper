@@ -4,6 +4,11 @@ Spike de investigación para decidir, con evidencia, qué estrategia de extracci
 sitio y si una capa de verificación agéntica se justifica. Reutiliza el patrón del scaffold del
 profesor (`devspeed-live`: Google ADK + MCP + guardrails).
 
+> **Estado:** spike terminado (ADR-001). Esta carpeta queda como evidencia y no se modifica. El
+> producto construido a partir de la decisión está en [`../presupuestos/`](../presupuestos/README.md)
+> y reutiliza de aquí `services/sonepar_auth.py` y `scripts/sonepar_login.py`. Desde el spike,
+> Tecnored migró de Magento a Shopify, así que sus rutas descritas aquí ya no aplican.
+
 - Plan completo y metodología: [PLAN.md](../PLAN.md)
 - Clasificación de sitios: [config/sites.json](config/sites.json)
 

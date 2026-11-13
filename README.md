@@ -1,27 +1,91 @@
-# Price Extractor — Spike Investigation
+# Price Extractor — from spike to product
 
-University research project on **the different ways to set up a price listing** — from classic
-crawlers to agentic functions that verify the extracted data — tested on five real Chilean
-e-commerce sites with distinct technical patterns.
+University project in two phases:
 
-The investigation follows the **Spike ADR** methodology from
-[`Guia_Spike_ADR.pdf`](./Guia_Spike_ADR.pdf):
-
-```
-Requirement → Driver → Signal → Uncertainty → Question → Spike → Evidence
-            → Admissibility → Sufficiency/Credibility → MCDA → Decision → ADR
-```
+1. **Spike investigation** (finished): the different ways to set up a price listing — from classic
+   crawlers to agentic functions that verify the extracted data — tested on five real Chilean
+   e-commerce sites with distinct technical patterns. It follows the **Spike ADR** methodology and
+   ended in ADR-001: a deterministic-first hybrid with per-site routing.
+2. **Presupuestos** (the product built on that decision): a local tool, for non-technical users, that
+   looks up prices at electrical suppliers, finds the same product across them and builds a quote
+   (presupuesto) that exports to Excel.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
+| [presupuestos/](./presupuestos/) | **The product.** User guide in Spanish: [presupuestos/README.md](./presupuestos/README.md) |
+| [instalar.bat](./instalar.bat), [iniciar.bat](./iniciar.bat) | One-time setup and launcher for Windows |
+| [PRODUCT_PLAN.md](./PRODUCT_PLAN.md) | Product plan: scope, findings from real quote sheets, source ladder, matching, roadmap S0–S5 |
+| [AGENTS.md](./AGENTS.md) | Instructions for AI agents: how to query prices through the command line instead of browsing |
 | [Guia_Spike_ADR.pdf](./Guia_Spike_ADR.pdf) | Methodology guide (Spanish) — requirements to ADR in 20 steps |
 | [PLAN.md](./PLAN.md) | Full spike plan: requirements R1–R10, drivers, signals, uncertainties, alternatives A1–A5, phases P0–P5 |
-| [REPORT.md](./REPORT.md) | Final report: evidence, MCDA, decision ADR-001, traceability |
-| [price-spike/](./price-spike/) | The working scaffold, site config, gold set, raw snapshots, and tools |
+| [REPORT.md](./REPORT.md) | Final spike report: evidence, MCDA, decision ADR-001, traceability |
+| [price-spike/](./price-spike/) | The spike's scaffold, site config, gold set and tools. Kept as evidence; the product reuses its Sonepar login code |
 | [price-spike/README.md](./price-spike/README.md) | Scaffold-specific details and run instructions |
-| [agenticExample/](./agenticExample/) | Teacher's multi-agent reference (`Google ADK` + `MCP` + guardrails); the pattern we reuse |
+| [agenticExample/](./agenticExample/) | Teacher's multi-agent reference (`Google ADK` + `MCP` + guardrails); the pattern the spike reused |
+
+## Presupuestos (the product)
+
+### Run it
+
+1. Install Python from <https://www.python.org/downloads/> with **Add python.exe to PATH** ticked.
+2. Double-click `instalar.bat` once. It creates `.venv` and installs the dependencies.
+3. Double-click `iniciar.bat`. The screen opens in the browser and is reachable only from this computer.
+
+### What it does
+
+| Tab | Purpose |
+| --- | --- |
+| Productos | Saved listings with price with IVA and net, refresh, price history, cheapest in-stock supplier per product |
+| Agregar | Add by supplier code, by product link, or by hand |
+| Buscar | Search the suppliers and save results |
+| Comparar | Find one manufacturer reference at every supplier and group the matches as one product |
+| Presupuesto | Build a quote (partidas, materials, supplier discounts, tolerance, labor, general expenses) and download it as Excel |
+| Fuentes | Suppliers, whether each price includes IVA, site check, Sonepar login, add a new store |
+
+### Suppliers
+
+| Supplier | How it is read | Search |
+| --- | --- | --- |
+| Dartel | VTEX public APIs | yes |
+| Rhona | HTML of its search and product pages | yes |
+| Vitel, Estec | Magento 2 GraphQL | yes |
+| Tecnored | Shopify search and product JSON (it moved from Magento after the spike) | yes, slowly: it rate-limits |
+| Sonepar | Its shop API, with a session a person opens once by logging in (reCAPTCHA is never automated) | yes |
+| Pernoval and any other store | Structured data on the product page | no: add by link |
+| Stores with no readable prices | Typed by hand | no |
+
+A new store on a known platform needs one entry in [`presupuestos/sites.json`](./presupuestos/sites.json)
+and no code; the **Fuentes** tab detects the platform. The reasoning is in
+[PRODUCT_PLAN.md §0.2](./PRODUCT_PLAN.md).
+
+### Command line
+
+```powershell
+.venv\Scripts\python.exe -m presupuestos.cli match AM5113          # same reference at every supplier
+.venv\Scripts\python.exe -m presupuestos.cli search "disyuntor 2x40A"
+.venv\Scripts\python.exe -m presupuestos.cli verify                # which suppliers work today
+.venv\Scripts\python.exe -m presupuestos.cli --json match AM5113   # JSON, for scripts and AI agents
+```
+
+All commands are listed at the top of [`presupuestos/cli.py`](./presupuestos/cli.py).
+
+### How it behaves towards the sites
+
+- One request at a time per site, with a pause between requests (1.5 s; 5 s for Tecnored).
+- robots.txt is read and enforced before every request.
+- On a 403 or 429 the site is left alone for the time it asks for (10 minutes when it does not say).
+- It looks up what the user asks for; it does not crawl catalogs.
+
+### Checks
+
+```powershell
+.venv\Scripts\python.exe -m presupuestos.quote            # quote arithmetic and Excel export
+.venv\Scripts\python.exe -m presupuestos.match            # reference matching rules
+.venv\Scripts\python.exe -m presupuestos.http             # pause after a 429
+.venv\Scripts\python.exe -m presupuestos.sources.generic  # structured-data parser
+```
 
 ## Spike progress briefing
 
@@ -88,7 +152,7 @@ Requirement → Driver → Signal → Uncertainty → Question → Spike → Evi
 - **A3** headless browser (Playwright) · **A4** LLM extraction
 - **A5** agentic extraction + verifier (reuses the teacher's coordinator + guardrails pattern)
 
-## Quick start
+## Spike quick start
 
 ```powershell
 cd price-spike
@@ -111,6 +175,10 @@ Sonepar (one-time, requires an account):
   gitignored. Never commit it.
 - The Sonepar login session dump (`data/sonepar_session.json`) is gitignored.
 - Raw page snapshots (`data/raw/`) and logs are gitignored.
+- The product's local state lives in the root `data/` folder, which is gitignored as a whole: the
+  database (saved products, price history, quotes) and `sonepar_session.json` (a session token).
+- The real quote workbooks used as reference (`price-spike/data/realSheets/`) hold client data and
+  are gitignored.
 - No CAPTCHAs are bypassed; Sonepar login is a manual, human-in-the-loop step.
 - The OAuth client id/secret in [`sonepar_auth.py`](./price-spike/services/sonepar_auth.py) are
   **public** values embedded in Sonepar's own JS bundle, not real secrets.

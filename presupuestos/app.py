@@ -365,6 +365,18 @@ with tab_sources:
         sources.save_sites()
         st.success("Fuentes guardadas.")
 
+    st.subheader("Verificar sitios")
+    st.caption("Hace una consulta real a cada proveedor para saber cuáles funcionan hoy. No guarda nada.")
+    if st.button("Verificar sitios"):
+        icons = {"ok": "✅ Funciona", "warn": "⚠️ Revisar precio", "fail": "❌ Falla", "paused": "⏸️ En pausa",
+                 "skipped": "➖ Sin probar"}
+        bar, report = st.progress(0.0), []
+        for i, (site, status, detail) in enumerate(core.check_sites(http, con), 1):
+            bar.progress(i / len(sources.SITES), text=site_name(site))
+            report.append({"Proveedor": site_name(site), "Estado": icons[status], "Detalle": detail})
+        bar.empty()
+        st.dataframe(pd.DataFrame(report), hide_index=True, width="stretch")
+
     st.subheader("Sonepar")
     st.caption("Sonepar muestra precios solo con sesión iniciada. "
                + ("Hay una sesión guardada; si deja de funcionar, conéctalo de nuevo."
