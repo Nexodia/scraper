@@ -1,0 +1,28 @@
+run,prueba,slice,resultado,detalle,commit,fecha
+RUN-20261203-2037,P01,VS03,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P02,VS02,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P03,NFR01,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P04,VS01,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P05,VS03,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P06,VS01,APROBADA,Rhona 290440050: $ 2900,fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P07,"VS02, VS04",FALLIDA,"suppliers verified by reference: ['dartel', 'rhona']",fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P08,VS02,APROBADA,"sheet's listing found: {'dartel': 23, 'rhona': 21}",fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2037,P09,VS05,APROBADA,"5 ok, failed: none",fbc4523 (con cambios sin commit),2026-12-03 20:37
+RUN-20261203-2044,P01,VS03,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P02,VS02,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P03,NFR01,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P04,VS01,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P05,VS03,APROBADA,self-check passed,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P06,VS01,APROBADA,Rhona 290440050: $ 2900,fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P07,"VS02, VS04",APROBADA,"suppliers verified by reference: ['dartel', 'rhona', 'sonepar']",fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P08,VS02,APROBADA,"sheet's listing found: {'dartel': 23, 'rhona': 21}",fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2044,P09,VS05,APROBADA,"6 ok, failed: none",fbc4523 (con cambios sin commit),2026-12-03 20:44
+RUN-20261203-2047,P01,VS03,APROBADA,self-check passed,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P02,VS02,APROBADA,self-check passed,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P03,NFR01,APROBADA,self-check passed,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P04,VS01,APROBADA,self-check passed,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P05,VS03,APROBADA,self-check passed,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P06,VS01,APROBADA,Rhona 290440050: $ 2900,c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P07,"VS02, VS04",APROBADA,"suppliers verified by reference: ['dartel', 'rhona', 'sonepar']",c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P08,VS02,APROBADA,"sheet's listing found: {'dartel': 23, 'rhona': 21}",c7c08ad,2026-12-03 20:47
+RUN-20261203-2047,P09,VS05,APROBADA,"6 ok, failed: none",c7c08ad,2026-12-03 20:47
