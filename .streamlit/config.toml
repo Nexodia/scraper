@@ -1,0 +1,23 @@
+# Look of the Presupuestos screen. Read from the folder iniciar.bat starts in (the repository root).
+# Based on Streamlit's "shadcn" light template, with the blue used in the C4 diagrams as accent.
+
+[client]
+toolbarMode = "minimal"          # no "Deploy" button: this is a local tool
+
+[theme]
+base = "light"
+primaryColor = "#2B6289"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F8FB"
+textColor = "#0F2234"
+linkColor = "#2B6289"
+borderColor = "#DDE5EC"
+showWidgetBorder = true
+baseRadius = "6px"
+buttonRadius = "6px"
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+baseFontSize = 14
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#2B6289", "#B5523B", "#20533E", "#7A5C99", "#A89D8A"]
+dataframeBorderColor = "#DDE5EC"
+dataframeHeaderBackgroundColor = "#F5F8FB"

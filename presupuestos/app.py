@@ -11,7 +11,7 @@ import streamlit as st
 from presupuestos import core, db, match, quote, sources
 from presupuestos.http import Http
 
-st.set_page_config(page_title="Presupuestos", page_icon="🧾", layout="wide")
+st.set_page_config(page_title="Presupuestos", page_icon=":material/request_quote:", layout="wide")
 
 
 @st.cache_resource
@@ -46,8 +46,8 @@ def pesos(value):
 def table(rows):
     """Listings as the table shown everywhere: site price turned into c/IVA and neto."""
     return pd.DataFrame([{
-        "Proveedor": site_name(r["site"]), "Código": r["code"], "Descripción": r["name"], "Marca": r["brand"],
-        "Ref. fabricante": r["mpn"], "Unidad": r["unit"],
+        "Proveedor": site_name(r["site"]), "Código": r["code"], "Descripción": r["name"], "Marca": r["brand"] or "",
+        "Ref. fabricante": r["mpn"] or "", "Unidad": r["unit"] or "",
         "Precio c/IVA": pesos(sources.gross(r["site"], r["price"])), "Neto": pesos(sources.net(r["site"], r["price"])),
         "Stock": "sí" if r["available"] else "no", "Link": r["url"],
     } for r in rows])
@@ -57,9 +57,11 @@ MONEY = {"Precio c/IVA": st.column_config.NumberColumn(format="localized"),
          "Neto": st.column_config.NumberColumn(format="localized"),
          "Link": st.column_config.LinkColumn(display_text="abrir")}
 
-st.title("Presupuestos")
+st.title("Presupuestos", icon=":material/request_quote:")
+st.caption("Precios de proveedores eléctricos, comparados y listos para el presupuesto.")
 tab_list, tab_add, tab_search, tab_match, tab_quote, tab_sources = st.tabs(
-    ["Productos", "Agregar", "Buscar", "Comparar", "Presupuesto", "Fuentes"])
+    [":material/inventory_2: Productos", ":material/add_circle: Agregar", ":material/search: Buscar",
+     ":material/compare_arrows: Comparar", ":material/request_quote: Presupuesto", ":material/storefront: Fuentes"])
 
 # ------------------------------------------------------------------ Productos
 with tab_list:
@@ -67,7 +69,7 @@ with tab_list:
     if not rows:
         st.info("Todavía no hay productos. Agrega uno en la pestaña **Agregar** o **Buscar**.")
     else:
-        if st.button("Actualizar precios", type="primary"):
+        if st.button("Actualizar precios", type="primary", icon=":material/refresh:"):
             pending = [r for r in rows if not r["manual"]]
             bar, problems, changed = st.progress(0.0), [], 0
             for i, (row, listing, error) in enumerate(core.refresh_all(http, con), 1):
@@ -102,7 +104,7 @@ with tab_list:
                 left.line_chart(hist, x="Fecha", y="Precio c/IVA")
             else:
                 left.caption("Un solo precio registrado; el gráfico aparece desde la segunda actualización.")
-            if right.button("Quitar este producto"):
+            if right.button("Quitar este producto", icon=":material/delete:"):
                 db.delete(con, row["site"], row["code"])
                 st.rerun()
         else:
@@ -114,7 +116,7 @@ with tab_add:
     by_code, by_url, by_hand = st.columns(3)
 
     with by_code.form("add_code"):
-        st.subheader("Por código")
+        st.subheader("Por código", icon=":material/tag:")
         site = st.selectbox("Proveedor", [k for k in sources.SITES if sources.has_search(k)], format_func=site_name)
         codes = st.text_area("Códigos del proveedor (uno por línea)", placeholder="290440050")
         if st.form_submit_button("Agregar"):
@@ -130,7 +132,7 @@ with tab_add:
                     st.warning(f"{code}: no existe en {site_name(site)}")
 
     with by_url.form("add_url"):
-        st.subheader("Por link")
+        st.subheader("Por link", icon=":material/link:")
         url = st.text_input("Link del producto", placeholder="https://...")
         st.caption("Sirve para cualquier tienda cuya página publique el precio como dato estructurado.")
         if st.form_submit_button("Agregar") and url:
@@ -146,7 +148,7 @@ with tab_add:
                     st.warning("No encontré el precio en esa página. Puedes ingresarlo a mano.")
 
     with by_hand.form("add_manual"):
-        st.subheader("A mano")
+        st.subheader("A mano", icon=":material/edit:")
         m_site = st.text_input("Proveedor", placeholder="Desimat")
         m_code = st.text_input("Código")
         m_name = st.text_input("Descripción")
@@ -159,7 +161,7 @@ with tab_add:
                 price = m_price if sources.SITES.get(key, {}).get("includes_iva", True) else m_price / (1 + sources.IVA)
                 db.save(con, {"site": key, "code": m_code.strip(), "name": m_name.strip(), "price": price,
                               "unit": m_unit.strip() or None}, manual=True)
-                st.success("Guardado.")
+                st.toast("Guardado.", icon=":material/check_circle:")
             else:
                 st.warning("Faltan datos: proveedor, código, descripción y precio.")
 
@@ -169,7 +171,7 @@ with tab_search:
     with st.form("search"):
         query = st.text_input("Nombre, código o referencia del fabricante", placeholder="AM5113")
         where = st.multiselect("Proveedores", searchable, default=searchable, format_func=site_name)
-        go = st.form_submit_button("Buscar", type="primary")
+        go = st.form_submit_button("Buscar", type="primary", icon=":material/search:")
     if go and query.strip():
         results, bar = [], st.progress(0.0)
         for i, site in enumerate(where, 1):
@@ -184,10 +186,10 @@ with tab_search:
     if results:
         chosen = st.dataframe(table(results), column_config=MONEY, hide_index=True, width="stretch",
                               on_select="rerun", selection_mode="multi-row")
-        if st.button("Guardar seleccionados", disabled=not chosen.selection.rows):
+        if st.button("Guardar seleccionados", disabled=not chosen.selection.rows, icon=":material/save:"):
             for i in chosen.selection.rows:
                 db.save(con, results[i])
-            st.success(f"{len(chosen.selection.rows)} productos guardados.")
+            st.toast(f"{len(chosen.selection.rows)} productos guardados.", icon=":material/check_circle:")
     elif go:
         st.info("Sin resultados.")
 
@@ -198,7 +200,7 @@ with tab_match:
     with st.form("match"):
         ref = st.text_input("Referencia del fabricante, tal como la escribe el fabricante",
                             placeholder="AM5113 · 407668 · 124 02")
-        go_match = st.form_submit_button("Comparar proveedores", type="primary")
+        go_match = st.form_submit_button("Comparar proveedores", type="primary", icon=":material/compare_arrows:")
     if go_match and ref.strip():
         found, bar = [], st.progress(0.0)
         for i, site in enumerate(searchable, 1):
@@ -226,7 +228,7 @@ with tab_match:
             st.caption("**Misma referencia**: el proveedor publica ese código de fabricante. "
                        "**Referencia en el nombre**: aparece en la descripción; revisa que no sea un pack u otro color.")
             label = st.text_input("Nombre del producto", value=st.session_state["match_ref"])
-            if st.button("Guardar como un mismo producto", disabled=not picked["Guardar"].any()):
+            if st.button("Guardar como un mismo producto", disabled=not picked["Guardar"].any(), icon=":material/save:"):
                 for l, keep in zip(found, picked["Guardar"]):
                     if keep:
                         db.save(con, {**l, "product": label.strip() or st.session_state["match_ref"]})
@@ -240,7 +242,7 @@ with tab_quote:
     pick, create = st.columns([2, 1])
     with create.form("new_quote", clear_on_submit=True):
         new_name = st.text_input("Nuevo presupuesto", placeholder="P795")
-        if st.form_submit_button("Crear") and new_name.strip():
+        if st.form_submit_button("Crear", icon=":material/add:") and new_name.strip():
             if new_name.strip() in db.quote_names(con):
                 st.warning("Ya existe un presupuesto con ese nombre.")
             else:
@@ -277,13 +279,13 @@ with tab_quote:
             ed_lines = st.data_editor(
                 pd.DataFrame(q["lines"], columns=list(cols)).rename(columns=cols).astype(
                     {"Cantidad": float, "$Unit c/IVA": float, "Partida": str, "Descripción": str, "Marca": str,
-                     "Línea": str, "Unidad": str, "Proveedor": str, "Código": str}).replace({"None": None, "nan": None}),
+                     "Línea": str, "Unidad": str, "Proveedor": str, "Código": str}).replace({"None": "", "nan": ""}),
                 hide_index=True, num_rows="dynamic", width="stretch", key="lines_" + version,
                 column_config={"Partida": st.column_config.SelectboxColumn(options=keys, required=True),
                                "$Unit c/IVA": st.column_config.NumberColumn(format="localized")})
             st.caption("Agrega filas al final de la tabla. El precio es el del proveedor **con IVA**; "
                        "el presupuesto calcula el neto y aplica el descuento.")
-            if st.form_submit_button("Guardar presupuesto", type="primary"):
+            if st.form_submit_button("Guardar presupuesto", type="primary", icon=":material/save:"):
                 q["tolerance"], q["general"] = tolerance / 100, general
                 q["discounts"] = {r["Proveedor"]: r["Descuento %"] / 100 for r in rows_of(ed_disc)
                                   if r["Proveedor"] and r["Descuento %"]}
@@ -305,7 +307,7 @@ with tab_quote:
             where = b.selectbox("Partida", keys)
             qty = c.number_input("Cantidad", 0.0, None, 1.0)
             st.caption("Si un producto está en varios proveedores, se usa el más barato después del descuento.")
-            if st.form_submit_button("Agregar al presupuesto") and chosen and where:
+            if st.form_submit_button("Agregar al presupuesto", icon=":material/playlist_add:") and chosen and where:
                 for label in chosen:
                     pool = [r for r in groups[label] if r["available"]] or groups[label]
                     r = min(pool, key=lambda r: quote.unit_net(sources.gross(r["site"], r["price"]),
@@ -317,7 +319,7 @@ with tab_quote:
                 db.save_quote(con, q_name, q)
                 st.rerun()
 
-        if st.button("Poner los precios actuales de Productos"):
+        if st.button("Poner los precios actuales de Productos", icon=":material/sync:"):
             now = {(r["site"], r["code"]): sources.gross(r["site"], r["price"]) for r in saved}
             changed = 0
             for l in q["lines"]:
@@ -338,13 +340,14 @@ with tab_quote:
                                     for k in ("Materiales", "Mano de obra", "Subtotal")})
         for box, (label, value) in zip(st.columns(5), [("Subtotal", c["subtotal"]), ("Gastos generales", c["general"]),
                                                        ("Neto", c["net"]), ("IVA", c["iva"]), ("Total", c["total"])]):
-            box.metric(label, f"$ {value:,.0f}".replace(",", "."))
+            box.metric(label, f"$ {value:,.0f}".replace(",", "."), border=True)
         orphans = [l["description"] for l in q["lines"] if l.get("partida") not in keys]
         if orphans:
             st.warning("Materiales sin partida (no se suman): " + ", ".join(orphans))
-        st.download_button("Descargar Excel", quote.to_xlsx(q_name, q), file_name=f"{q_name}.xlsx",
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        with st.expander("Eliminar este presupuesto"):
+        st.download_button("Descargar Excel", quote.to_xlsx(q_name, q), file_name=f"{q_name}.xlsx", type="primary",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           icon=":material/download:")
+        with st.expander("Eliminar este presupuesto", icon=":material/delete:"):
             st.caption("No se puede deshacer. Descarga el Excel antes si quieres conservarlo.")
             if st.button(f"Eliminar {q_name}"):
                 db.delete_quote(con, q_name)
@@ -359,15 +362,15 @@ with tab_sources:
                          "Precio incluye IVA": c.get("includes_iva", True)} for k, c in sources.SITES.items()])
     edited = st.data_editor(src, hide_index=True, width="stretch",
                             disabled=["Clave", "Tipo", "Sitio"], key="sources_editor")
-    if st.button("Guardar cambios"):
+    if st.button("Guardar cambios", icon=":material/save:"):
         for _, r in edited.iterrows():
             sources.SITES[r["Clave"]].update(name=r["Nombre"], includes_iva=bool(r["Precio incluye IVA"]))
         sources.save_sites()
-        st.success("Fuentes guardadas.")
+        st.toast("Fuentes guardadas.", icon=":material/check_circle:")
 
-    st.subheader("Verificar sitios")
+    st.subheader("Verificar sitios", icon=":material/fact_check:")
     st.caption("Hace una consulta real a cada proveedor para saber cuáles funcionan hoy. No guarda nada.")
-    if st.button("Verificar sitios"):
+    if st.button("Verificar sitios", icon=":material/fact_check:"):
         icons = {"ok": "✅ Funciona", "warn": "⚠️ Revisar precio", "fail": "❌ Falla", "paused": "⏸️ En pausa",
                  "skipped": "➖ Sin probar"}
         bar, report = st.progress(0.0), []
@@ -377,11 +380,11 @@ with tab_sources:
         bar.empty()
         st.dataframe(pd.DataFrame(report), hide_index=True, width="stretch")
 
-    st.subheader("Sonepar")
+    st.subheader("Sonepar", icon=":material/lock:")
     st.caption("Sonepar muestra precios solo con sesión iniciada. "
                + ("Hay una sesión guardada; si deja de funcionar, conéctalo de nuevo."
                   if sources.sonepar.connected() else "Todavía no está conectado."))
-    if st.button("Conectar Sonepar"):
+    if st.button("Conectar Sonepar", icon=":material/login:"):
         with st.spinner("Se abrió una ventana de Sonepar: entra como invitado y resuelve el reCAPTCHA. "
                         "La ventana se cierra sola al terminar."):
             done = subprocess.run([sys.executable, "-m", "presupuestos.sources.sonepar"],
@@ -389,11 +392,11 @@ with tab_sources:
         sources.sonepar._token = None                # the next request starts from the new session
         (st.success if done else st.warning)("Sonepar conectado." if done else "No se completó el ingreso.")
 
-    st.subheader("Agregar una fuente")
+    st.subheader("Agregar una fuente", icon=":material/add_business:")
     with st.form("new_source"):
         new_url = st.text_input("Dirección de la tienda", placeholder="https://www.tienda.cl")
         new_name = st.text_input("Nombre", placeholder="Tienda")
-        if st.form_submit_button("Detectar y agregar") and new_url and new_name:
+        if st.form_submit_button("Detectar y agregar", icon=":material/travel_explore:") and new_url and new_name:
             base = new_url.strip().rstrip("/")
             with st.spinner("Revisando la tienda..."):
                 platform = sources.detect(base)

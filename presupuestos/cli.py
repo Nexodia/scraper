@@ -24,7 +24,7 @@ from .http import HostBlocked, Http
 from .sources import SITES, by_code, has_search, search
 from .sources.rhona import new_code
 
-REFERENCE = os.path.join(os.path.dirname(db.PATH), "reference_listings.json")
+REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "reference_listings.json")
 
 
 def _line(l):
