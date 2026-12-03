@@ -81,7 +81,8 @@ def main():
     offline = "--offline" in sys.argv
     started = datetime.now()
     run_id = "RUN-" + started.strftime("%Y%m%d-%H%M")
-    commit = _git("rev-parse", "--short", "HEAD") + (" (con cambios sin commit)" if _git("status", "--porcelain") else "")
+    # only tracked files count: untracked course material in the folder does not change the code under test
+    commit = _git("rev-parse", "--short", "HEAD") + (" (con cambios sin commit)" if _git("status", "--porcelain", "--untracked-files=no") else "")
     env = {**os.environ, "PRESUPUESTOS_DB": os.path.join(tempfile.mkdtemp(), "evidence.db"),
            "PYTHONIOENCODING": "utf-8", "PYTHONWARNINGS": "ignore"}
     rows, report = [], [f"# {run_id}", "", f"- Fecha: {started:%Y-%m-%d %H:%M}", f"- Commit: {commit}",
