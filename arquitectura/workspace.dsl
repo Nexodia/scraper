@@ -1,4 +1,4 @@
-workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Price Extractor" {
+workspace "Comparador de precios" "MVP construido sobre la decision ADR-001 del spike Price Extractor" {
 
     !identifiers hierarchical
 
@@ -6,7 +6,7 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
     // cada elemento corresponde a un archivo o proceso que existe en el repositorio.
 
     model {
-        presupuestador = person "Presupuestador" "Instalador electrico que arma presupuestos con precios de proveedores."
+        presupuestador = person "Usuario comprador" "Necesita saber en que proveedor esta mas barato un producto. Caso validado: un instalador electrico que arma presupuestos."
         agente = person "Agente de IA" "Asistente LLM que consulta precios por la linea de comandos siguiendo AGENTS.md, en vez de navegar los sitios."
 
         dartel = softwareSystem "Dartel" "Tienda VTEX. APIs publicas de catalogo y busqueda." {
@@ -28,10 +28,10 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
             tags "Proveedor"
         }
 
-        sistema = softwareSystem "Presupuestos" "Consulta precios de proveedores electricos, compara el mismo producto entre ellos y arma presupuestos exportables a Excel. Uso local." {
+        sistema = softwareSystem "Comparador de precios" "Encuentra el mismo producto en varios proveedores electricos y los ordena por precio; guarda lo comparado, lo actualiza y lo usa para armar presupuestos en Excel. Uso local." {
             tags "SistemaEvaluado"
 
-            ui = container "Interfaz Streamlit" "Pantalla en espanol con pestanas Productos, Agregar, Buscar, Comparar, Presupuesto y Fuentes. Solo accesible desde el mismo equipo." "Python, Streamlit (presupuestos/app.py)" {
+            ui = container "Interfaz Streamlit" "Pantalla en espanol con pestanas Comparar, Productos, Buscar, Agregar, Presupuesto y Fuentes. Solo accesible desde el mismo equipo." "Python, Streamlit (presupuestos/app.py)" {
                 tags "Frontend"
             }
 
@@ -39,7 +39,7 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
                 tags "Frontend"
             }
 
-            nucleo = container "Nucleo de consulta y presupuestos" "Paquete Python compartido. Se ejecuta dentro del proceso de la interfaz o de la CLI; no es un servicio aparte." "Python (paquete presupuestos)" {
+            nucleo = container "Nucleo de comparacion" "Paquete Python compartido. Se ejecuta dentro del proceso de la interfaz o de la CLI; no es un servicio aparte." "Python (paquete presupuestos)" {
                 tags "Nucleo"
 
                 // C3 - Componentes del nucleo (zoom selectivo: aqui se concentran las decisiones del spike).
@@ -58,8 +58,8 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
                 http = component "Cliente HTTP cortes" "Una consulta a la vez por sitio, pausa entre consultas, robots.txt obligatorio, pausa larga ante 403/429." "http.py" {
                     tags "ControlC3"
                 }
-                comparador = component "Comparador por referencia" "Encuentra la misma referencia del fabricante en cada proveedor y clasifica la coincidencia." "match.py" {
-                    tags "AplicacionC3"
+                comparador = component "Comparador por referencia" "Pieza central: encuentra la misma referencia del fabricante en cada proveedor, clasifica la coincidencia y ordena por precio." "match.py" {
+                    tags "AplicacionC3" "Destacado"
                 }
                 motor = component "Motor de presupuestos" "Calculo como en las planillas reales (neto, descuento por proveedor, tolerancia, IVA) y exportacion a Excel." "quote.py" {
                     tags "AplicacionC3"
@@ -84,7 +84,7 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
         }
 
         // ---------------------------------------------------------------- C1
-        presupuestador -> sistema "Busca precios, compara proveedores y arma presupuestos"
+        presupuestador -> sistema "Compara un producto entre proveedores, sigue sus precios y arma presupuestos"
         agente -> sistema "Consulta precios en JSON"
         sistema -> dartel "Consulta catalogo y precios" "HTTPS/JSON"
         sistema -> rhona "Consulta busqueda y fichas" "HTTPS/HTML"
@@ -185,22 +185,22 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
     }
 
     views {
-        systemContext sistema "C1_Contexto" "Quien usa Presupuestos y de que sitios depende." {
-            title "C1 - Contexto de Presupuestos"
+        systemContext sistema "C1_Contexto" "Quien usa el comparador y de que sitios depende." {
+            title "C1 - Contexto del Comparador de precios"
             include *
             exclude "relationship.tag==Respuesta"
             autoLayout lr
         }
 
         container sistema "C2_Contenedores" "Procesos, archivos y datos del MVP." {
-            title "C2 - Contenedores de Presupuestos"
+            title "C2 - Contenedores del Comparador de precios"
             include *
             exclude "relationship.tag==Respuesta"
             autoLayout lr
         }
 
         component sistema.nucleo "C3_Nucleo" "Componentes del nucleo: donde viven las decisiones del spike." {
-            title "C3 - Nucleo de consulta y presupuestos"
+            title "C3 - Nucleo de comparacion"
             include *
             exclude "relationship.tag==Respuesta"
             autoLayout lr
@@ -330,6 +330,10 @@ workspace "Presupuestos" "MVP construido sobre la decision ADR-001 del spike Pri
             element "Auxiliar" {
                 background #E5EEE8
                 color #20513D
+            }
+            element "Destacado" {
+                stroke #2B6289
+                strokeWidth 6
             }
             element "Component" {
                 shape roundedbox

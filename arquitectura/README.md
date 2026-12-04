@@ -1,6 +1,6 @@
 # Arquitectura (C4)
 
-`workspace.dsl` describes the **implemented** architecture of Presupuestos in Structurizr DSL:
+`workspace.dsl` describes the **implemented** architecture of the Comparador de precios in Structurizr DSL:
 C1 context, C2 containers, C3 of the core, five dynamic views and the local deployment.
 `diagramas/` holds the rendered PNG of every view.
 

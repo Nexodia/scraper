@@ -5,13 +5,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # so `presupuestos` imports
 
+import httpx
 import pandas as pd
 import streamlit as st
 
 from presupuestos import core, db, match, quote, sources
-from presupuestos.http import Http
+from presupuestos.http import HostBlocked, Http
 
-st.set_page_config(page_title="Presupuestos", page_icon=":material/request_quote:", layout="wide")
+st.set_page_config(page_title="Comparador de precios", page_icon=":material/compare_arrows:", layout="wide")
 
 
 @st.cache_resource
@@ -38,6 +39,15 @@ def rows_of(frame):
     return [{k: (None if pd.isna(v) else v) for k, v in r.items()} for r in frame.to_dict("records")]
 
 
+def problem(e):
+    """An exception as a sentence the user can act on (adapters already raise Spanish messages)."""
+    if isinstance(e, httpx.TimeoutException):
+        return "no respondió a tiempo; intenta de nuevo en un momento"
+    if isinstance(e, (HostBlocked, sources.sonepar.NotConnected)):
+        return str(e)
+    return f"{type(e).__name__}: {e}"
+
+
 def pesos(value):
     """Whole pesos for display; the stored price keeps its decimals."""
     return None if value is None else round(value)
@@ -57,17 +67,18 @@ MONEY = {"Precio c/IVA": st.column_config.NumberColumn(format="localized"),
          "Neto": st.column_config.NumberColumn(format="localized"),
          "Link": st.column_config.LinkColumn(display_text="abrir")}
 
-st.title("Presupuestos", icon=":material/request_quote:")
-st.caption("Precios de proveedores eléctricos, comparados y listos para el presupuesto.")
-tab_list, tab_add, tab_search, tab_match, tab_quote, tab_sources = st.tabs(
-    [":material/inventory_2: Productos", ":material/add_circle: Agregar", ":material/search: Buscar",
-     ":material/compare_arrows: Comparar", ":material/request_quote: Presupuesto", ":material/storefront: Fuentes"])
+st.title("Comparador de precios", icon=":material/compare_arrows:")
+st.caption("El mismo producto en todos los proveedores, del más barato al más caro. "
+           "Lo comparado se guarda, se actualiza y se usa para armar presupuestos.")
+tab_match, tab_list, tab_search, tab_add, tab_quote, tab_sources = st.tabs(
+    [":material/compare_arrows: Comparar", ":material/inventory_2: Productos", ":material/search: Buscar",
+     ":material/add_circle: Agregar", ":material/request_quote: Presupuesto", ":material/storefront: Fuentes"])
 
 # ------------------------------------------------------------------ Productos
 with tab_list:
     rows = db.all_listings(con)
     if not rows:
-        st.info("Todavía no hay productos. Agrega uno en la pestaña **Agregar** o **Buscar**.")
+        st.info("Todavía no hay productos. Compara una referencia en **Comparar** o agrega uno en **Agregar**.")
     else:
         if st.button("Actualizar precios", type="primary", icon=":material/refresh:"):
             pending = [r for r in rows if not r["manual"]]
@@ -124,7 +135,7 @@ with tab_add:
                 try:
                     found = core.add_code(http, con, site, code)
                 except Exception as e:
-                    st.error(f"{code}: {type(e).__name__}: {e}")
+                    st.error(f"{code}: {problem(e)}")
                     continue
                 if found:
                     st.success(f'{found["code"]} · {found["name"]} · $ {sources.gross(site, found["price"]):,.0f}')
@@ -140,7 +151,7 @@ with tab_add:
                 found = core.add_url(http, con, url.strip())
             except Exception as e:
                 found = None
-                st.error(f"{type(e).__name__}: {e}")
+                st.error(problem(e))
             else:
                 if found:
                     st.success(f'{site_name(found["site"])} {found["code"]} · {found["name"]}')
@@ -179,7 +190,7 @@ with tab_search:
             try:
                 results += sources.search(http, site, query.strip())
             except Exception as e:
-                st.warning(f"{site_name(site)}: {type(e).__name__}: {e}")
+                st.warning(f"{site_name(site)}: {problem(e)}")
         bar.empty()
         st.session_state["results"] = results
     results = st.session_state.get("results", [])
@@ -208,7 +219,7 @@ with tab_match:
             try:
                 found += match.candidates(http, site, ref.strip())
             except Exception as e:
-                st.warning(f"{site_name(site)}: {type(e).__name__}: {e}")
+                st.warning(f"{site_name(site)}: {problem(e)}")
         bar.empty()
         st.session_state["matches"], st.session_state["match_ref"] = match.link_eans(found), ref.strip()
     found = st.session_state.get("matches", [])

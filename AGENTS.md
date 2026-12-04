@@ -1,7 +1,8 @@
 # Instructions for AI agents
 
-This repository holds **Presupuestos**, a local tool that looks up prices at Chilean electrical
-suppliers (Dartel, Rhona, Vitel, Tecnored, Sonepar, Estec and others) and builds quotes from them.
+This repository holds the **Comparador de precios** (Python package `presupuestos`), a local tool that
+finds the same product at Chilean electrical suppliers (Dartel, Rhona, Vitel, Tecnored, Sonepar, Estec and
+others), ranks them by price, and builds quotes from the result.
 
 If you were asked to find or compare supplier prices, **run the commands below instead of opening the
 supplier websites**. One command returns clean data from every supplier in a few seconds; browsing

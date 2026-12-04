@@ -1,5 +1,5 @@
 @echo off
-rem Opens the Presupuestos screen in the browser. Only this computer can reach it (localhost).
+rem Opens the Comparador de precios screen in the browser. Only this computer can reach it (localhost).
 rem Uses the environment made by instalar.bat, or the spike one when that has not been run.
 cd /d "%~dp0"
 set PY=.venv\Scripts\python.exe

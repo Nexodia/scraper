@@ -1,8 +1,9 @@
-# Presupuestos — guía de uso
+# Comparador de precios — guía de uso
 
-Herramienta local para consultar precios en proveedores eléctricos (Dartel, Rhona, Vitel, Tecnored,
-Sonepar, Estec y otros), comparar el mismo producto entre ellos y armar un presupuesto que se
-descarga en Excel. Todo queda en este computador.
+Herramienta local que busca el mismo producto en varios proveedores eléctricos (Dartel, Rhona, Vitel,
+Tecnored, Sonepar, Estec y otros) y los ordena del más barato al más caro. Lo comparado se guarda, se
+actualiza con un botón y sirve para armar presupuestos que se descargan en Excel. Todo queda en este
+computador.
 
 ## Instalar (una sola vez)
 
@@ -18,10 +19,10 @@ cierra la ventana negra que quedó abierta.
 
 | Pestaña | Para qué sirve |
 | --- | --- |
+| **Comparar** | Escribes la referencia del fabricante (por ejemplo `AM5113`) y muestra ese producto en cada proveedor, del más barato al más caro. Lo guardado queda agrupado como un mismo producto. |
 | **Productos** | Lo que tienes guardado, con precio con IVA y neto. **Actualizar precios** vuelve a consultar todo. Al marcar una fila se ve el historial de precios. El ✔ marca el proveedor más barato con stock de cada producto. |
 | **Agregar** | Guardar un producto por el código del proveedor (varios a la vez), por el link de su página, o a mano cuando el proveedor no publica precios. |
 | **Buscar** | Buscar por nombre o código en los proveedores y guardar los resultados que marques. |
-| **Comparar** | Escribes la referencia del fabricante (por ejemplo `AM5113`) y muestra ese producto en cada proveedor, del más barato al más caro. Lo guardado queda agrupado como un mismo producto. |
 | **Presupuesto** | Armar el presupuesto: partidas, materiales, descuentos por proveedor, tolerancia, mano de obra y gastos generales. **Descargar Excel** entrega el resumen, una hoja por partida y la lista de compras. |
 | **Fuentes** | La lista de proveedores, si su precio incluye IVA, **Verificar sitios**, **Conectar Sonepar** y agregar una tienda nueva. |
 

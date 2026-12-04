@@ -3,7 +3,8 @@
     python -m presupuestos.tools.screenshots [output folder]     (default: evidencia/capturas)
 
 Starts its own Streamlit server on port 8767, drives it with headless Chromium (Playwright) and
-saves one PNG per tab. No supplier site is contacted: the sample listings are written directly.
+saves one PNG per tab. The listings are sample data written directly; only the Comparar capture
+queries the suppliers live (one comparison of AM5113), unless --offline is given.
 """
 import os
 import subprocess
@@ -42,7 +43,8 @@ QUOTE = {"tolerance": 0.10, "general": 217260, "discounts": {"Rhona": 0.10, "Dar
 
 
 def main():
-    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "evidencia", "capturas"))
+    args = [a for a in sys.argv[1:] if a != "--offline"]
+    out = os.path.abspath(args[0] if args else os.path.join(ROOT, "evidencia", "capturas"))
     os.makedirs(out, exist_ok=True)
     con = db.connect()
     for site, code, name, brand, mpn, price, unit, available, product in LISTINGS:
@@ -65,7 +67,7 @@ def main():
         with sync_playwright() as p:
             page = p.chromium.launch().new_page(viewport={"width": 1440, "height": 900}, locale="es-CL")
             page.goto(f"http://localhost:{PORT}")
-            page.get_by_role("tab", name="Productos").wait_for()
+            page.get_by_role("tab", name="Comparar").wait_for()
 
             def shot(name):
                 page.wait_for_timeout(1500)
@@ -73,8 +75,13 @@ def main():
                 page.screenshot(path=os.path.join(out, f"{name}.png"), full_page=True)
                 print(os.path.join(out, f"{name}.png"))
 
-            shot("1_productos")
-            for tab, name in [("Agregar", "2_agregar"), ("Comparar", "3_comparar")]:
+            if "--offline" not in sys.argv:
+                page.get_by_label("Referencia del fabricante, tal como la escribe el fabricante").fill("AM5113")
+                page.get_by_role("button", name="Comparar proveedores").click()
+                page.get_by_text("Guardar como un mismo producto").wait_for(timeout=180_000)   # polite = slow
+                page.set_viewport_size({"width": 1440, "height": 1000})
+            shot("1_comparar")
+            for tab, name in [("Productos", "2_productos"), ("Agregar", "3_agregar")]:
                 page.get_by_role("tab", name=tab).click()
                 shot(name)
             page.get_by_role("tab", name="Presupuesto").click()

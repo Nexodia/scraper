@@ -1,14 +1,16 @@
 # Price Extractor — from spike to product
 
-University project in two phases:
+University project in three steps: a DecidArch session that framed the idea as a **price comparator**
+for small businesses, then:
 
 1. **Spike investigation** (finished): the different ways to set up a price listing — from classic
    crawlers to agentic functions that verify the extracted data — tested on five real Chilean
    e-commerce sites with distinct technical patterns. It follows the **Spike ADR** methodology and
    ended in ADR-001: a deterministic-first hybrid with per-site routing.
-2. **Presupuestos** (the product built on that decision): a local tool, for non-technical users, that
-   looks up prices at electrical suppliers, finds the same product across them and builds a quote
-   (presupuesto) that exports to Excel.
+2. **Comparador de precios** (the MVP built on that decision): a local tool, for non-technical users,
+   that finds the same product at several electrical suppliers and ranks them by price. What is compared
+   is saved and refreshed, and feeds the first validated use case: building quotes (presupuestos) that
+   export to Excel. The code lives in the `presupuestos/` package, named after that use case.
 
 ## Repository layout
 
@@ -25,7 +27,7 @@ University project in two phases:
 | [price-spike/README.md](./price-spike/README.md) | Scaffold-specific details and run instructions |
 | [agenticExample/](./agenticExample/) | Teacher's multi-agent reference (`Google ADK` + `MCP` + guardrails); the pattern the spike reused |
 
-## Presupuestos (the product)
+## Comparador de precios (the product)
 
 ### Run it
 
@@ -37,10 +39,10 @@ University project in two phases:
 
 | Tab | Purpose |
 | --- | --- |
+| Comparar | Find one manufacturer reference at every supplier and group the matches as one product |
 | Productos | Saved listings with price with IVA and net, refresh, price history, cheapest in-stock supplier per product |
 | Agregar | Add by supplier code, by product link, or by hand |
 | Buscar | Search the suppliers and save results |
-| Comparar | Find one manufacturer reference at every supplier and group the matches as one product |
 | Presupuesto | Build a quote (partidas, materials, supplier discounts, tolerance, labor, general expenses) and download it as Excel |
 | Fuentes | Suppliers, whether each price includes IVA, site check, Sonepar login, add a new store |
 
